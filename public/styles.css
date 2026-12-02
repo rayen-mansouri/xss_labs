@@ -2,3 +2,40 @@
 /* Reading Room — Stored XSS challenge, sharing the Paper & Quill visual system. */
 .community-promo{padding:62px 10%;background:#eae7dc;display:flex;align-items:center;justify-content:space-between}.community-promo h2{font-size:39px;line-height:1.08;margin:13px 0}.community-promo h2 em{color:var(--rust);font-weight:500}.community-promo p{max-width:430px;color:var(--muted);font-size:12px;line-height:1.8;margin:0 0 20px}.promo-mark{font-family:"Playfair Display",serif;font-size:180px;line-height:.6;color:#c9b9a2;margin-right:12%}.community-page{min-height:650px}.community-hero{padding:55px 10% 48px;background:#eae7dc;display:grid;grid-template-columns:1fr 300px;align-items:center;gap:8%}.community-hero h1{font-size:58px;line-height:1.02;margin:14px 0}.community-hero h1 em{color:var(--rust);font-weight:500}.community-hero p{max-width:430px;color:var(--muted);font-size:13px;line-height:1.9}.community-hero-art{height:205px;background:#d9d4c6;position:relative;display:grid;place-items:center;overflow:hidden}.hero-art-circle{position:absolute;width:160px;height:160px;border-radius:50%;background:#c9a98d;opacity:.65}.community-hero-art>span{position:relative;z-index:1;text-align:center;font-family:"Playfair Display";font-size:19px;line-height:1.45;letter-spacing:.1em;color:#354239}.community-hero-art>b{position:absolute;right:24px;bottom:14px;font-size:25px;color:var(--rust)}.community-layout{padding:60px 10% 35px;display:grid;grid-template-columns:minmax(260px,.85fr) minmax(0,1.15fr);gap:7%}.note-compose h2,.notes-heading h2{font-family:"Playfair Display";font-size:30px;font-weight:500;letter-spacing:-.8px;margin:10px 0}.note-compose>p{font-size:11px;line-height:1.8;color:var(--muted);max-width:370px}.note-form{margin-top:25px}.note-form label{display:block;font-size:10px;font-weight:700;margin:15px 0 8px}.note-form input,.note-form textarea{width:100%;border:1px solid #dcd8cd;background:#fffdf8;padding:13px 14px;font:11px "DM Sans",sans-serif;color:var(--ink);outline:none}.note-form input:focus,.note-form textarea:focus{border-color:#ad8b70}.note-form textarea{min-height:145px;resize:vertical;line-height:1.7}.note-form-bottom{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}.note-form-bottom>span{font-size:9px;color:#929187}.note-form-bottom button{border:0;background:var(--ink);color:#fff;padding:13px 17px;font:10px "DM Sans",sans-serif;cursor:pointer}.note-form-bottom button span{color:#d5a17c;margin-left:12px}.notes-heading{display:flex;align-items:end;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:15px;margin-bottom:18px}.notes-heading h2{font-size:29px;margin-bottom:0}.notes-count{font-size:9px;color:#969185;padding-bottom:5px}.reader-notes{display:grid;gap:13px}.reader-note{background:#fffdf8;border:1px solid #e9e5db;padding:19px 20px;box-shadow:0 7px 18px #33311d08}.reader-note-head{display:flex;align-items:center;gap:11px;margin-bottom:13px}.reader-avatar{width:32px;height:32px;border-radius:50%;background:#e8e2d5;color:#8f684f;display:grid;place-items:center;font-family:"Playfair Display";font-size:14px}.reader-note-head>div:nth-child(2){display:grid;gap:3px}.reader-note-head strong{font-size:10px;font-weight:700}.reader-note-head>div:nth-child(2)>span{font-size:8px;color:#969185}.note-sparkle{margin-left:auto;color:var(--rust);font-size:16px}.reader-note-body{font-size:11px;color:#5e675f;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere}.notes-empty{padding:35px 20px;text-align:center;border:1px dashed #d9d4c8;background:#fbfaf6}.notes-empty>span{font-size:22px;color:var(--rust)}.notes-empty h3{font-family:"Playfair Display";font-weight:500;font-size:20px;margin:11px 0 7px}.notes-empty p{max-width:300px;margin:0 auto;color:var(--muted);font-size:10px;line-height:1.8}.community-hint{margin-top:15px;margin-bottom:55px}
 @media(max-width:760px){.community-promo{padding:45px 7%}.promo-mark{font-size:110px;margin-right:2%}.community-hero{padding:42px 7%;grid-template-columns:1fr;gap:25px}.community-hero h1{font-size:48px}.community-hero-art{height:165px}.community-layout{padding:42px 7% 25px;grid-template-columns:1fr;gap:45px}.note-compose h2{font-size:27px}.notes-heading h2{font-size:25px}}
+
+/* LAB 03 — DOM-based XSS page, matching the Paper & Quill visual system. */
+.dom-promo{padding:70px 10%;background:#e8e4d8;display:grid;grid-template-columns:180px 1fr;align-items:center;gap:35px}
+.dom-promo h2{font-size:39px;line-height:1.08;margin:12px 0}
+.dom-promo p{max-width:420px;color:var(--muted);font-size:12px;line-height:1.9}
+.dom-promo-mark{width:135px;height:135px;border:1px solid #c9b7a3;border-radius:50%;display:grid;place-items:center;color:var(--rust);font-size:65px}
+.dom-lab-page{min-height:650px}
+.dom-lab-hero{padding:55px 10% 48px;background:#eae7dc;display:grid;grid-template-columns:1fr 300px;align-items:center;gap:50px}
+.dom-lab-hero h1{font-size:58px;line-height:.98;margin:18px 0}
+.dom-lab-hero h1 em{color:var(--rust);font-weight:500}
+.dom-lab-hero p{max-width:430px;color:var(--muted);font-size:12px;line-height:1.9}
+.dom-lab-art{height:235px;background:#ded5c5;position:relative;display:grid;place-items:center;overflow:hidden;color:#a66d4d}
+.dom-lab-art>span{font-family:"Playfair Display";font-size:150px;line-height:1;position:relative;z-index:2;margin-top:-20px}
+.dom-lab-art>b{position:absolute;right:26px;top:22px;font-size:24px;font-weight:400}
+.dom-lab-art small{position:absolute;bottom:17px;left:20px;font-size:8px;letter-spacing:.18em;line-height:1.6;color:#827b6e}
+.dom-orbit{position:absolute;border:1px solid #bda991;border-radius:50%;width:190px;height:190px}
+.orbit-one{transform:rotate(32deg) scaleX(1.35)}.orbit-two{transform:rotate(-32deg) scaleX(1.35)}
+.dom-lab-content{max-width:920px;margin:55px auto 30px;padding:0 24px;display:grid;grid-template-columns:1fr 1fr;gap:45px;align-items:start}
+.dom-intro h2{font-family:"Playfair Display";font-weight:500;font-size:34px;line-height:1.13;margin:13px 0}
+.dom-intro p{max-width:390px;color:var(--muted);font-size:11px;line-height:1.9}
+.quote-form{display:flex;flex-direction:column;gap:10px}
+.quote-form label{font-size:11px;font-weight:600}
+.quote-form textarea{width:100%;min-height:125px;resize:vertical;border:1px solid #d9d6cb;background:#fff;padding:14px;font:12px/1.7 "DM Sans",sans-serif;color:var(--ink);outline:none}
+.quote-form textarea:focus{border-color:#a9876b}
+.quote-form-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.quote-form-bottom>span{font-size:9px;color:#8b8b80}
+.quote-form-bottom button{border:0;background:var(--ink);color:#fff;padding:13px 16px;font:11px "DM Sans",sans-serif;cursor:pointer}
+.quote-form-bottom button span{color:#d5a17c;margin-left:10px}
+.quote-preview-wrap{grid-column:1/-1;margin-top:2px}
+.quote-preview-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.preview-status{font-size:8px;letter-spacing:.14em;color:#8c8b7f}
+.quote-preview{min-height:180px;background:#f0ede4;border:1px solid #e1dccf;padding:28px 34px;position:relative;display:flex;flex-direction:column;justify-content:center;overflow-wrap:anywhere}
+.quote-preview .preview-ornament{font-family:"Playfair Display";font-size:53px;line-height:.6;color:#b77b54}
+.quote-preview p{font-family:"Playfair Display";font-size:21px;line-height:1.45;color:#334238;margin:14px 0 22px}
+.quote-preview .preview-footer{font-size:7px;letter-spacing:.16em;color:#8b887b}
+.dom-lab-page .community-hint{margin-top:30px;margin-bottom:55px}
+@media(max-width:760px){.dom-promo{padding:50px 7%;grid-template-columns:85px 1fr;gap:20px}.dom-promo-mark{width:75px;height:75px;font-size:38px}.dom-promo h2{font-size:30px}.dom-lab-hero{padding:40px 7%;grid-template-columns:1fr;gap:25px}.dom-lab-hero h1{font-size:48px}.dom-lab-art{height:190px}.dom-lab-content{grid-template-columns:1fr;gap:22px;margin-top:40px}.quote-preview-wrap{grid-column:auto}.quote-form-bottom{align-items:flex-start;flex-direction:column}.quote-form-bottom button{align-self:flex-end}}

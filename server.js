@@ -10,6 +10,7 @@ const PORT = process.env.PORT || 3000;
 // Training-only flags. Rotate these before a new workshop/event.
 const REFLECTED_FLAG = "Securinets{r3fl3kt3d_0nnnn_a7f92c}";
 const STORED_FLAG = "Securinets{st0r3d_xss_n0t3s_4c72e1}";
+const DOM_FLAG = "Securinets{d0m_xss_h4sh_tr4v3ls_91bd6f}";
 const MAX_NOTE_LENGTH = 1200;
 const MAX_NOTES_PER_SESSION = 5;
 
@@ -89,7 +90,7 @@ function page({ title, body, labToken = "" }) {
   <div class="announcement">A good book changes the way you see the world <span>✦</span> Free delivery on orders over 80 TND</div>
   <header class="site-header">
     <a class="brand" href="/"><span class="brand-mark">P<span>&</span>Q</span><span class="brand-name">paper <i>&</i> quill</span></a>
-    <nav class="main-nav"><a href="/">Discover</a><a href="/#bestsellers">Bestsellers</a><a href="/community">Reader notes</a><a href="/#about">Our story</a></nav>
+    <nav class="main-nav"><a href="/">Discover</a><a href="/#bestsellers">Bestsellers</a><a href="/community">Reader notes</a><a href="/book-club">Book club</a><a href="/#about">Our story</a></nav>
     <a class="header-action" href="/search">Search the shelves <span>↗</span></a>
   </header>
   ${body}
@@ -128,6 +129,7 @@ app.get("/", (req, res) => {
       <section class="benefits"><div><span>01</span><p>Curated with care</p></div><div><span>02</span><p>Local delivery across Tunisia</p></div><div><span>03</span><p>Something for every kind of reader</p></div></section>
       <section class="bestsellers" id="bestsellers"><div class="section-heading"><div><span class="eyebrow">THE WELL-READ LIST</span><h2>Readers are loving</h2></div><a href="/search">View all books ↗</a></div><div class="book-grid">${bookCards(books)}</div></section>
       <section class="community-promo"><div><span class="eyebrow">THE READING ROOM</span><h2>Every reader has<br><em>a story to share.</em></h2><p>Leave a note about the book that stayed with you. Browse your reading-room notes whenever you return.</p><a class="text-link" href="/community">Visit the reading room ↗</a></div><div class="promo-mark">“</div></section>
+      <section class="dom-promo"><div class="dom-promo-mark">✳</div><div><span class="eyebrow">THE BOOK CLUB</span><h2>A quote worth<br><em>keeping close.</em></h2><p>Collect a line from a favourite book and preview it in your personal reading space.</p><a class="text-link" href="/book-club">Visit the book club ↗</a></div></section>
       <section class="newsletter" id="about"><span class="eyebrow">A NOTE FROM THE BOOKSHOP</span><h2>Make room for<br><em>a good story.</em></h2><p>Thoughtful recommendations, new arrivals, and little reminders to slow down.</p><a href="/search" class="text-link">Find a book to love ↗</a></section>
     </main>`
   }));
@@ -237,6 +239,35 @@ app.post("/community/notes", (req, res) => {
   res.redirect(303, "/community");
 });
 
+// LAB 03 — DOM-based XSS: the server serves a normal page. Client-side code
+// reads the URL fragment and unsafely inserts it into the DOM using innerHTML.
+app.get("/book-club", (req, res) => {
+  const token = ensureLabToken(req);
+  req.session.domLabOpened = true;
+
+  res.send(page({
+    title: "The Book Club",
+    labToken: token,
+    body: `<main class="dom-lab-page">
+      <section class="dom-lab-hero">
+        <div><span class="eyebrow">A SPACE FOR LINES THAT LAST</span><h1>The Book<br><em>Club.</em></h1><p>Some sentences follow us long after the final page. Save a favourite line in your personal quote preview.</p></div>
+        <div class="dom-lab-art"><div class="dom-orbit orbit-one"></div><div class="dom-orbit orbit-two"></div><span>“</span><b>✳</b><small>WORDS TO<br>RETURN TO</small></div>
+      </section>
+      <section class="dom-lab-content">
+        <div class="dom-intro"><span class="eyebrow">YOUR MARGIN NOTES</span><h2>A line that stayed with you.</h2><p>Write or paste a favourite quote below and preview how it will look on your reading card. Your preview is created in your browser and is not saved as a reader note.</p></div>
+        <form id="quote-form" class="quote-form">
+          <label for="quote-input">Your favourite line</label>
+          <textarea id="quote-input" maxlength="500" placeholder="“There is no such thing as a failed experiment...”"></textarea>
+          <div class="quote-form-bottom"><span>Preview only · Up to 500 characters</span><button type="submit">Preview my quote <span>↗</span></button></div>
+        </form>
+        <div class="quote-preview-wrap"><div class="quote-preview-heading"><span class="eyebrow">LIVE PREVIEW</span><span class="preview-status">LOCAL PREVIEW</span></div><div id="quote-preview" class="quote-preview"><span class="preview-ornament">“</span><p>Your words will find a place here.</p><span class="preview-footer">A NOTE IN THE MARGINS · PAPER &amp; QUILL</span></div></div>
+      </section>
+      <div class="lab-hint community-hint"><span>✳</span><p><strong>A little technical curiosity</strong> — This preview is assembled by your browser from the page URL. It does not require a new server response when the quote changes.</p></div>
+    </main>
+    <script src="/assets/dom-lab.js" defer></script>`
+  }));
+});
+
 function validChallengeRequest(req) {
   const expectedOrigin = `${req.protocol}://${req.get("host")}`;
   return Boolean(
@@ -266,6 +297,17 @@ app.post("/challenge/stored/flag", (req, res) => {
     return res.status(403).type("text/plain").send("Access denied.");
   }
   res.set("Cache-Control", "no-store").type("text/plain").send(STORED_FLAG);
+});
+
+app.get("/challenge/dom/flag", (_req, res) => {
+  res.status(403).type("text/plain").send("Not here. Retrieve the DOM-XSS challenge flag through the in-page exercise.");
+});
+
+app.post("/challenge/dom/flag", (req, res) => {
+  if (!validChallengeRequest(req) || !req.session.domLabOpened) {
+    return res.status(403).type("text/plain").send("Access denied.");
+  }
+  res.set("Cache-Control", "no-store").type("text/plain").send(DOM_FLAG);
 });
 
 app.get("/health", (_req, res) => res.json({ status: "ok" }));

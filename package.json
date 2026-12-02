@@ -2,7 +2,7 @@
   "name": "techsouk-bookstore-reflected-xss-lab",
   "version": "1.0.0",
   "private": true,
-  "description": "Reflected and stored XSS training labs for a controlled SecuriNets workshop.",
+  "description": "Reflected, stored, and DOM-based XSS training labs for a controlled SecuriNets workshop.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
