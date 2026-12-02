@@ -1,21 +1,26 @@
 const express = require("express");
 const session = require("express-session");
 const crypto = require("node:crypto");
+const fs = require("node:fs");
 const path = require("node:path");
 
 const app = express();
-app.set("trust proxy", 1);
 const PORT = process.env.PORT || 3000;
 
-// Training-only flag. Replace this value before running a new event.
-const FLAG = "Securinets{r3fl3kt3d_0nnnn_a7f92c}";
+// Training-only flags. Rotate these before a new workshop/event.
+const REFLECTED_FLAG = "Securinets{r3fl3kt3d_0nnnn_a7f92c}";
+const STORED_FLAG = "Securinets{st0r3d_xss_n0t3s_4c72e1}";
+const MAX_NOTE_LENGTH = 1200;
+const MAX_NOTES_PER_SESSION = 5;
 
+// Railway and other reverse proxies terminate HTTPS before forwarding to Express.
 app.disable("x-powered-by");
+app.set("trust proxy", 1);
 app.use(express.urlencoded({ extended: false, limit: "8kb" }));
 app.use(express.json({ limit: "8kb" }));
 
 app.use(session({
-  name: "techsouk_lab",
+  name: "paper_quill_lab",
   secret: process.env.SESSION_SECRET || crypto.randomBytes(32).toString("hex"),
   resave: false,
   saveUninitialized: true,
@@ -29,12 +34,41 @@ app.use(session({
 
 app.use("/assets", express.static(path.join(__dirname, "public")));
 
-// Escape user input when it is placed in an HTML attribute.
-// The intentional vulnerability is only the unescaped reflection in the H1 below.
+// Per-session server-side note storage prevents one workshop participant's
+// stored payload from automatically solving the challenge for every other participant.
+const DATA_DIR = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || path.join(__dirname, "data");
+const NOTES_FILE = path.join(DATA_DIR, "reader-notes.json");
+
+function readNoteStore() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(NOTES_FILE, "utf8"));
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch (error) {
+    if (error.code !== "ENOENT") {
+      console.error("Could not read reader notes:", error.message);
+    }
+    return {};
+  }
+}
+
+function writeNoteStore(store) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  const temporaryFile = `${NOTES_FILE}.tmp`;
+  fs.writeFileSync(temporaryFile, JSON.stringify(store, null, 2), { mode: 0o600 });
+  fs.renameSync(temporaryFile, NOTES_FILE);
+}
+
+// Escape ordinary text fields. The note body is intentionally NOT escaped
+// at its output sink on /community; that is the stored-XSS teaching vulnerability.
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, ch => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   }[ch]));
+}
+
+function ensureLabToken(req) {
+  req.session.labToken ||= crypto.randomBytes(18).toString("hex");
+  return req.session.labToken;
 }
 
 function page({ title, body, labToken = "" }) {
@@ -49,18 +83,17 @@ function page({ title, body, labToken = "" }) {
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/styles.css">
+  ${labToken ? `<script>window.__LAB_TOKEN = ${JSON.stringify(labToken)};</script>` : ""}
 </head>
 <body>
   <div class="announcement">A good book changes the way you see the world <span>✦</span> Free delivery on orders over 80 TND</div>
   <header class="site-header">
     <a class="brand" href="/"><span class="brand-mark">P<span>&</span>Q</span><span class="brand-name">paper <i>&</i> quill</span></a>
-    <nav class="main-nav"><a href="/">Discover</a><a href="/#bestsellers">Bestsellers</a><a href="/#about">Our story</a></nav>
+    <nav class="main-nav"><a href="/">Discover</a><a href="/#bestsellers">Bestsellers</a><a href="/community">Reader notes</a><a href="/#about">Our story</a></nav>
     <a class="header-action" href="/search">Search the shelves <span>↗</span></a>
   </header>
-  ${labToken ? `<script>window.__LAB_TOKEN = ${JSON.stringify(labToken)};</script>` : ""}
   ${body}
   <footer class="footer"><a class="brand footer-brand" href="/"><span class="brand-mark">P<span>&</span>Q</span><span class="brand-name">paper <i>&</i> quill</span></a><span>Independent reads. Thoughtful living.</span><span>© 2026 Paper &amp; Quill · Training environment</span></footer>
-  ${labToken ? `<script>window.__LAB_TOKEN = ${JSON.stringify(labToken)};</script>` : ""}
 </body>
 </html>`;
 }
@@ -94,19 +127,20 @@ app.get("/", (req, res) => {
       </section>
       <section class="benefits"><div><span>01</span><p>Curated with care</p></div><div><span>02</span><p>Local delivery across Tunisia</p></div><div><span>03</span><p>Something for every kind of reader</p></div></section>
       <section class="bestsellers" id="bestsellers"><div class="section-heading"><div><span class="eyebrow">THE WELL-READ LIST</span><h2>Readers are loving</h2></div><a href="/search">View all books ↗</a></div><div class="book-grid">${bookCards(books)}</div></section>
+      <section class="community-promo"><div><span class="eyebrow">THE READING ROOM</span><h2>Every reader has<br><em>a story to share.</em></h2><p>Leave a note about the book that stayed with you. Browse your reading-room notes whenever you return.</p><a class="text-link" href="/community">Visit the reading room ↗</a></div><div class="promo-mark">“</div></section>
       <section class="newsletter" id="about"><span class="eyebrow">A NOTE FROM THE BOOKSHOP</span><h2>Make room for<br><em>a good story.</em></h2><p>Thoughtful recommendations, new arrivals, and little reminders to slow down.</p><a href="/search" class="text-link">Find a book to love ↗</a></section>
     </main>`
   }));
 });
 
+// LAB 01 — Reflected XSS: q is reflected into an HTML context without encoding.
 app.get("/search", (req, res) => {
   const q = String(req.query.q || "").slice(0, 300);
-  req.session.labToken ||= crypto.randomBytes(18).toString("hex");
-  const token = req.session.labToken;
+  const token = ensureLabToken(req);
   const resultBody = q
     ? `<section class="search-results">
         <div class="eyebrow">YOUR SEARCH</div>
-        <!-- INTENTIONALLY VULNERABLE: reflected XSS sink. Do not copy this pattern into production. -->
+        <!-- INTENTIONALLY VULNERABLE: reflected-XSS sink for Lab 01. -->
         <h1 class="results-title">Results for: ${q}</h1>
         <p class="results-subtitle">A few thoughtful reads from our shelves.</p>
         <div class="book-grid">${bookCards(books.slice(0, 2))}</div>
@@ -128,30 +162,114 @@ app.get("/search", (req, res) => {
   }));
 });
 
-// Deliberately refuses ordinary top-level navigation. This is a training gate,
-// not proof that a request can only originate from an XSS exploit.
-app.get("/challenge/flag", (req, res) => {
-  res.status(403).type("text/plain").send("Not here. The challenge flag is available through the intended in-page exercise.");
-});
-
-// Challenge retrieval: same session + POST + same-origin Origin + per-session header token.
-// A learner who achieves script execution in this page can read window.__LAB_TOKEN and call this endpoint.
-// This is a lab mechanic, not a security boundary against a determined participant with browser/devtools access.
-app.post("/challenge/flag", (req, res) => {
-  const expectedOrigin = `${req.protocol}://${req.get("host")}`;
-  const suppliedOrigin = req.get("origin");
-  const suppliedToken = req.get("x-lab-token");
-
-  if (!req.session.labToken || suppliedOrigin !== expectedOrigin || suppliedToken !== req.session.labToken) {
-    return res.status(403).type("text/plain").send("Access denied.");
+function renderReaderNotes(notes) {
+  if (!notes.length) {
+    return `<div class="notes-empty"><span>✳</span><h3>Your reading room is waiting.</h3><p>Share a thought about a book. Your note will be saved and shown here when you return.</p></div>`;
   }
 
-  res.set("Cache-Control", "no-store");
-  res.type("text/plain").send(FLAG);
+  return notes.map(note => {
+    const author = escapeHtml(note.author || "Anonymous Reader");
+    const date = escapeHtml(new Date(note.createdAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }));
+    return `<article class="reader-note">
+      <div class="reader-note-head"><div class="reader-avatar">${author.slice(0, 1).toUpperCase()}</div><div><strong>${author}</strong><span>${date}</span></div><span class="note-sparkle">✳</span></div>
+      <!-- INTENTIONALLY VULNERABLE: stored-XSS sink for Lab 02. The saved note body is rendered as HTML. -->
+      <div class="reader-note-body">${note.body}</div>
+    </article>`;
+  }).join("");
+}
+
+// LAB 02 — Stored XSS: a note is saved server-side and rendered on later page views.
+// Notes are isolated by session so one participant's payload does not solve it for everyone.
+app.get("/community", (req, res) => {
+  const token = ensureLabToken(req);
+  const store = readNoteStore();
+  const notes = Array.isArray(store[req.sessionID]) ? store[req.sessionID] : [];
+
+  res.send(page({
+    title: "The Reading Room",
+    labToken: token,
+    body: `<main class="community-page">
+      <section class="community-hero">
+        <div><span class="eyebrow">A QUIET CORNER FOR READERS</span><h1>The Reading<br><em>Room.</em></h1><p>Some books ask to be shared. Leave a note about a story, a line, or an idea that stayed with you.</p></div>
+        <div class="community-hero-art"><div class="hero-art-circle"></div><span>READ<br>REFLECT<br>REPEAT</span><b>✳</b></div>
+      </section>
+      <section class="community-layout">
+        <div class="note-compose">
+          <span class="eyebrow">LEAVE A LITTLE SOMETHING</span><h2>Write a reader's note.</h2>
+          <p>Your note is saved to your reading-room profile and appears below whenever you return.</p>
+          <form action="/community/notes" method="POST" class="note-form">
+            <label for="author">Your name</label>
+            <input id="author" name="author" maxlength="40" placeholder="e.g. A curious reader">
+            <label for="note">Your note</label>
+            <textarea id="note" name="note" maxlength="${MAX_NOTE_LENGTH}" required placeholder="A book I keep thinking about is..."></textarea>
+            <div class="note-form-bottom"><span>Up to ${MAX_NOTE_LENGTH} characters</span><button type="submit">Publish note <span>↗</span></button></div>
+          </form>
+        </div>
+        <div class="notes-column"><div class="notes-heading"><div><span class="eyebrow">YOUR SAVED THOUGHTS</span><h2>On the bookshelf</h2></div><span class="notes-count">${notes.length} / ${MAX_NOTES_PER_SESSION}</span></div>
+          <div class="reader-notes">${renderReaderNotes(notes)}</div>
+        </div>
+      </section>
+      <div class="lab-hint community-hint"><span>✳</span><p><strong>A reader's note</strong> — Published notes are saved and rendered when the reading room is opened again. Your words stay on the shelf.</p></div>
+    </main>`
+  }));
+});
+
+app.post("/community/notes", (req, res) => {
+  const author = String(req.body.author || "Anonymous Reader").trim().slice(0, 40) || "Anonymous Reader";
+  const body = String(req.body.note || "").slice(0, MAX_NOTE_LENGTH);
+
+  if (!body.trim()) {
+    return res.status(400).type("text/plain").send("Please write a note before publishing.");
+  }
+
+  const store = readNoteStore();
+  const existing = Array.isArray(store[req.sessionID]) ? store[req.sessionID] : [];
+  const updated = [{
+    id: crypto.randomUUID(),
+    author,
+    body,
+    createdAt: new Date().toISOString()
+  }, ...existing].slice(0, MAX_NOTES_PER_SESSION);
+
+  store[req.sessionID] = updated;
+  writeNoteStore(store);
+  req.session.hasStoredNote = true;
+  res.redirect(303, "/community");
+});
+
+function validChallengeRequest(req) {
+  const expectedOrigin = `${req.protocol}://${req.get("host")}`;
+  return Boolean(
+    req.session.labToken &&
+    req.get("origin") === expectedOrigin &&
+    req.get("x-lab-token") === req.session.labToken
+  );
+}
+
+app.get("/challenge/flag", (_req, res) => {
+  res.status(403).type("text/plain").send("Not here. Retrieve the reflected-XSS challenge flag through the in-page exercise.");
+});
+
+app.post("/challenge/flag", (req, res) => {
+  if (!validChallengeRequest(req)) {
+    return res.status(403).type("text/plain").send("Access denied.");
+  }
+  res.set("Cache-Control", "no-store").type("text/plain").send(REFLECTED_FLAG);
+});
+
+app.get("/challenge/stored/flag", (_req, res) => {
+  res.status(403).type("text/plain").send("Not here. Retrieve the stored-XSS challenge flag through the in-page exercise.");
+});
+
+app.post("/challenge/stored/flag", (req, res) => {
+  if (!validChallengeRequest(req) || !req.session.hasStoredNote) {
+    return res.status(403).type("text/plain").send("Access denied.");
+  }
+  res.set("Cache-Control", "no-store").type("text/plain").send(STORED_FLAG);
 });
 
 app.get("/health", (_req, res) => res.json({ status: "ok" }));
 
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(`Paper & Quill XSS lab listening on port ${PORT}`);
+  console.log(`Paper & Quill XSS labs listening on port ${PORT}`);
 });

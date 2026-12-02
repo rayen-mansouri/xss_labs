@@ -1,6 +1,9 @@
-# Paper & Quill — Reflected XSS training lab
+# Paper & Quill — SecuriNets XSS Labs
 
-A deliberately vulnerable bookshop application for a controlled SecuriNets training exercise.
+A deliberately vulnerable, isolated bookshop application for a controlled SecuriNets workshop. It now contains two separate exercises:
+
+- **Lab 01 — Reflected XSS:** the `/search?q=` parameter is reflected into an HTML heading without output encoding.
+- **Lab 02 — Stored XSS:** reader notes submitted on `/community` are saved server-side and rendered as HTML on later visits.
 
 ## Run locally
 
@@ -11,49 +14,73 @@ npm install
 SESSION_SECRET="replace-this-with-a-long-random-secret" npm start
 ```
 
-Open http://localhost:3000 and go to **Search the shelves**.
+Open http://localhost:3000.
 
-## Challenge scenario
+## Lab 01 — Reflected XSS
 
-Participants investigate a fictional bookshop search feature. The `q` query parameter is reflected into an HTML heading without output encoding. The intended learning path is:
+Go to **Search the shelves** and submit a normal search term. Observe that it is reflected in the results heading. Then test HTML interpretation and JavaScript execution with a harmless proof of concept:
 
-1. Identify the `q` parameter.
-2. Confirm that the value is reflected into the HTML response.
-3. Demonstrate JavaScript execution in the shop's origin.
-4. Use the page's same-origin browser context to retrieve the challenge flag.
-5. Submit the flag to the organizer.
+```html
+<script>alert(document.domain)</script>
+```
 
-## Intended flag retrieval
+The intended flag retrieval payload is:
 
-The flag is not returned by a normal `GET /challenge/flag` navigation. After confirming JavaScript execution on `/search`, participants can use the challenge page's per-session token to make the intended in-page request:
-
-```javascript
+```html
+<script>
 fetch('/challenge/flag', {
   method: 'POST',
   headers: { 'X-Lab-Token': window.__LAB_TOKEN }
-}).then(r => r.text()).then(flag => alert(flag));
+})
+.then(r => r.text())
+.then(flag => alert(flag));
+</script>
 ```
 
-The endpoint checks the session cookie, same-origin `Origin` header, and per-session token. The session cookie is HttpOnly; the XSS does not need to read it because the browser sends it automatically with the same-origin request.
+## Lab 02 — Stored XSS
 
-**Important honesty note:** no web server can cryptographically prove that a request was caused by XSS rather than a participant using DevTools or reproducing the browser request. This mechanic makes the flag unavailable through ordinary direct navigation and demonstrates the impact of same-origin script execution; it is not a robust anti-cheat boundary.
+Go to **Reader notes** in the navigation (or open `/community`). Submit a harmless note first and observe that it appears in **On the bookshelf**. Refresh the page: the note is loaded from server-side storage and rendered again.
 
-## Deployment on Railway
+Next, submit this harmless JavaScript-execution proof of concept as the note body:
 
-1. Push this folder to a GitHub repository.
-2. In Railway, create a project and choose **Deploy from GitHub repo**.
-3. Select the repository. Railway detects the Dockerfile.
-4. In the service's Variables, set `SESSION_SECRET` to a long random value.
-5. In Settings → Networking, generate a public domain.
-6. Visit the generated HTTPS URL and test `/health`.
+```html
+<script>alert('Stored XSS on ' + document.domain)</script>
+```
 
-Railway should detect the `PORT` environment variable automatically.
+After submission, the application redirects back to `/community`. The note is loaded from storage and the script executes during page rendering. Refresh the page to confirm it remains stored and executes again.
 
-## Organizer safety checklist
+The intended flag retrieval payload is:
 
-- Deploy only as an isolated training service. Do not run it on a workstation containing sensitive services.
-- Do not add real accounts, real customer data, real credentials, or production integrations.
-- Keep the flag unique to this event and rotate it before reuse.
-- Restrict access or scale down/delete the service after the event.
-- This app intentionally has no CSP and contains an intentional reflected-XSS sink. Do not reuse its vulnerable rendering pattern in production.
-- Use a persistent session store if you scale to multiple replicas; the default in-memory session store is for a small demonstration only.
+```html
+<script>
+fetch('/challenge/stored/flag', {
+  method: 'POST',
+  headers: { 'X-Lab-Token': window.__LAB_TOKEN }
+})
+.then(r => r.text())
+.then(flag => alert(flag));
+</script>
+```
+
+Submit this as a reader note. The stored note is rendered on the redirected page, executes in the bookstore origin, and retrieves the stored-XSS lab flag. A normal direct `GET /challenge/stored/flag` is rejected.
+
+### Storage and participant isolation
+
+Reader notes are persisted in a JSON file and scoped to the participant's server-side session. This keeps one participant's stored payload from automatically triggering in every other participant's browser. Each participant can verify persistence by refreshing their own reading-room page. The default storage directory is `./data`. This lightweight workshop version uses Express's in-memory session store, so restarting/redeploying the service resets active sessions; participants should complete the exercise in one running workshop session.
+
+## Railway deployment
+
+1. Push this project to the GitHub repository connected to Railway.
+2. Railway detects the included Dockerfile and builds the service.
+3. Set `SESSION_SECRET` to a long random value.
+4. Optionally attach a Railway Volume mounted at `/data` and set `DATA_DIR=/data` for note persistence across deployments.
+5. In the service's Settings → Networking, generate a public domain.
+6. Test the public domain and `/health`.
+
+## Important security notes
+
+- This application intentionally contains two unsafe HTML output sinks. Do not reuse these patterns in production.
+- Use only in an isolated training environment. Do not connect real accounts, production services, customer data, or credentials.
+- The challenge token is intentionally available to same-origin JavaScript so the XSS proof can retrieve the lab flag. It is a teaching mechanic, not a robust anti-cheat boundary: browser DevTools can inspect page state and reproduce requests.
+- Session storage uses Express's default in-memory store, suitable only for a small single-replica demonstration. Use a persistent session store for a multi-replica deployment.
+- The reader-note JSON file is a simple lab store, not a production database. Limit access to the training URL and reset/replace the deployment after the workshop.
